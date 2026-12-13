@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Number Memory Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      button { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { margin: 0; }
+      body {
+        font-family: "Baloo 2", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background:
+          radial-gradient(700px 420px at 50% -120px, #2b2150 0%, transparent 65%),
+          radial-gradient(560px 380px at 110% 110%, #3a1738 0%, transparent 60%),
+          #12101e;
+        color: #f4f1ff;
+        min-height: 100dvh;
+      }
+      .wrap {
+        max-width: 540px;
+        margin: 0 auto;
+        padding: 18px 16px 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      h1 {
+        margin: 4px 0 2px;
+        font-size: clamp(30px, 8.5vw, 42px);
+        font-weight: 800;
+        line-height: 1.1;
+        text-align: center;
+        letter-spacing: .2px;
+      }
+      h1 .accent { color: #ffb340; }
+      .tagline {
+        margin: 0 0 18px;
+        text-align: center;
+        color: #b9b3d9;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .hud .pill {
+        background: #1e1a36;
+        border: 1.5px solid #342c5e;
+        border-radius: 999px;
+        padding: 5px 14px;
+        white-space: nowrap;
+      }
+      .hud .pill b { color: #ffb340; }
+      .mistake-dots { display: inline-flex; gap: 4px; vertical-align: -2px; margin-left: 6px; }
+      .mistake-dots i {
+        width: 11px; height: 11px; border-radius: 50%;
+        background: #3a3468; display: inline-block;
+      }
+      .mistake-dots i.used { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e88; }
+
+      .prompt {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font-size: clamp(21px, 6vw, 28px);
+        font-weight: 800;
+        margin: 2px 0 14px;
+      }
+      .prompt .big-num {
+        display: inline-flex;
+        align-items: center; justify-content: center;
+        width: 42px; height: 42px;
+        margin: 0 8px;
+        border-radius: 50%;
+        background: #0a0a12;
+        border: 2.5px solid #ffb340;
+        color: #fff;
+        font-size: 24px;
+        box-shadow: 0 0 14px #ffb34055;
+      }
+
+      /* ---------- Memorize countdown bar ---------- */
+      .countbar {
+        width: 100%;
+        height: 12px;
+        border-radius: 999px;
+        background: #241e47;
+        overflow: hidden;
+        margin-bottom: 16px;
+        display: none;
+      }
+      .countbar.on { display: block; }
+      .countbar > div {
+        height: 100%;
+        width: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #ff5e8a, #ffb340);
+        transition: width .1s linear;
+      }
+
+      /* ---------- Board & discs ---------- */
+      .board {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        --cols: 4;
+        --gap: 12px;
+        --numsize: min(11vw, 56px);
+      }
+      .row {
+        display: flex;
+        justify-content: center;
+        gap: var(--gap);
+      }
+      .disc {
+        flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+        aspect-ratio: 1;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        perspective: 600px;
+        font-family: inherit;
+      }
+      .disc-inner {
+        display: block;
+        position: relative;
+        width: 100%; height: 100%;
+        transform-style: preserve-3d;
+        transition: transform .55s cubic-bezier(.4, .1, .3, 1.25);
+      }
+      .disc.face-down .disc-inner { transform: rotateY(180deg); }
+      .face {
+        position: absolute; inset: 0;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        user-select: none;
+      }
+      .face.front {
+        background: radial-gradient(circle at 35% 30%, #2e2e3d, #0a0a12 70%);
+        border: 3px solid #45455c;
+        color: #fff;
+        font-size: var(--numsize);
+        font-weight: 800;
+        box-shadow: 0 6px 16px #00000090, inset 0 -6px 14px #000000aa;
+      }
+      .face.back {
+        transform: rotateY(180deg);
+        border: 3px solid #ffd166;
+        box-shadow: 0 6px 16px #00000090, inset 0 0 0 4px #7b1e5a;
+        background:
+          radial-gradient(circle, #fff3b0 0 9%, #ff8c42 10% 17%, transparent 18%),
+          repeating-conic-gradient(from 0deg, #ff5e8a 0deg 15deg, #7b2ff7 15deg 30deg, #ff8c42 30deg 45deg, #c2187a 45deg 60deg),
+          #7b1e5a;
+      }
+      .face.back::after {
+        content: "";
+        position: absolute; inset: 16%;
+        border-radius: 50%;
+        background:
+          radial-gradient(circle, #ffe66d 0 22%, transparent 23%),
+          repeating-conic-gradient(from 10deg, #ffd166 0deg 12deg, transparent 12deg 24deg);
+        opacity: .9;
+      }
+      .disc.correct .face.front {
+        background: radial-gradient(circle at 35% 30%, #1f7a4d, #0b3d26 75%);
+        border-color: #2ee66b;
+        box-shadow: 0 0 22px #2ee66b99, 0 6px 16px #00000090;
+      }
+      .disc.wrong .face.front {
+        background: radial-gradient(circle at 35% 30%, #8f1d2c, #4d0a14 75%);
+        border-color: #ff4d5e;
+        box-shadow: 0 0 22px #ff4d5eaa, 0 6px 16px #00000090;
+      }
+      .disc.hint-glow .face.back {
+        animation: hintPulse .45s ease-in-out 3 alternate;
+      }
+      @keyframes hintPulse {
+        from { box-shadow: 0 0 0 0 #ffe66d00, 0 6px 16px #00000090; }
+        to   { box-shadow: 0 0 0 7px #ffe66dcc, 0 0 30px #ffe66d; }
+      }
+      .disc.shake { animation: shake .45s ease-in-out; }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-7px); }
+        40% { transform: translateX(7px); }
+        60% { transform: translateX(-5px); }
+        80% { transform: translateX(5px); }
+      }
+      .disc:disabled { cursor: default; }
+
+      /* ---------- Buttons ---------- */
+      .controls {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 22px;
+      }
+      .btn {
+        font-family: inherit;
+        font-weight: 800;
+        font-size: 18px;
+        border: 0;
+        border-radius: 16px;
+        padding: 13px 24px;
+        cursor: pointer;
+        color: #1c1206;
+        background: linear-gradient(180deg, #ffc95e, #ff9f2e);
+        box-shadow: 0 5px 0 #b96a10, 0 10px 20px #00000070;
+        transition: transform .08s, box-shadow .08s;
+      }
+      .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #b96a10, 0 4px 10px #00000070; }
+      .btn.secondary {
+        background: #262052;
+        color: #e9e4ff;
+        box-shadow: 0 5px 0 #171233, 0 10px 20px #00000070;
+      }
+      .btn.secondary:active { box-shadow: 0 1px 0 #171233, 0 4px 10px #00000070; }
+      .btn:disabled { opacity: .45; cursor: default; }
+      .btn.big { font-size: 22px; padding: 16px 38px; border-radius: 20px; }
+
+      /* ---------- Start screen ---------- */
+      .card {
+        width: 100%;
+        background: #1a1633;
+        border: 1.5px solid #342c5e;
+        border-radius: 22px;
+        padding: 20px 20px 8px;
+        margin-bottom: 20px;
+      }
+      .steps { list-style: none; margin: 0; padding: 0; }
+      .steps li {
+        display: flex; gap: 12px; align-items: flex-start;
+        margin-bottom: 14px;
+        font-size: 17px; font-weight: 600; line-height: 1.35;
+      }
+      .steps .n {
+        flex: 0 0 30px; height: 30px;
+        border-radius: 50%;
+        background: #0a0a12;
+        border: 2px solid #ffb340;
+        color: #fff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 16px;
+        margin-top: 1px;
+      }
+      .steps b { color: #ffb340; }
+      .level-label {
+        text-align: center;
+        font-weight: 800;
+        font-size: 18px;
+        margin: 4px 0 10px;
+      }
+      .levels {
+        display: flex; gap: 10px; width: 100%; margin-bottom: 20px;
+      }
+      .level-btn {
+        flex: 1;
+        font-family: inherit;
+        background: #1e1a36;
+        border: 2.5px solid #342c5e;
+        border-radius: 18px;
+        color: #cfc9ee;
+        padding: 12px 4px 10px;
+        cursor: pointer;
+        font-weight: 800;
+        font-size: 18px;
+        line-height: 1.25;
+      }
+      .level-btn small { display: block; font-size: 13.5px; font-weight: 600; color: #9a93c4; }
+      .level-btn.selected {
+        border-color: #ffb340;
+        background: #2b2148;
+        color: #fff;
+        box-shadow: 0 0 16px #ffb34044;
+      }
+      .level-btn.selected small { color: #ffcf87; }
+      .best-line {
+        text-align: center;
+        color: #9a93c4;
+        font-weight: 700;
+        font-size: 15.5px;
+        margin-top: 14px;
+        min-height: 22px;
+      }
+      .best-line b { color: #2ee66b; }
+
+      /* ---------- Win / lose overlay ---------- */
+      .overlay {
+        position: fixed; inset: 0;
+        background: #0b0918cc;
+        display: none;
+        align-items: center; justify-content: center;
+        padding: 20px;
+        z-index: 10;
+      }
+      .overlay.on { display: flex; }
+      .overlay-card {
+        background: linear-gradient(180deg, #241d4d, #191336);
+        border: 2px solid #4a3f8f;
+        border-radius: 26px;
+        padding: 28px 26px 24px;
+        max-width: 400px; width: 100%;
+        text-align: center;
+        box-shadow: 0 24px 60px #000000bb;
+        animation: pop .35s cubic-bezier(.3, 1.4, .5, 1);
+      }
+      @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+      .overlay-card h2 { margin: 0 0 6px; font-size: 36px; font-weight: 800; }
+      .overlay-card p { margin: 0 0 16px; color: #b9b3d9; font-weight: 600; font-size: 16.5px; }
+      .stats {
+        display: flex; gap: 10px; justify-content: center; margin-bottom: 20px;
+      }
+      .stat {
+        flex: 1;
+        background: #14102c;
+        border: 1.5px solid #342c5e;
+        border-radius: 16px;
+        padding: 10px 4px 8px;
+      }
+      .stat .v { font-size: 24px; font-weight: 800; color: #ffb340; line-height: 1.15; }
+      .stat .k { font-size: 13.5px; font-weight: 700; color: #9a93c4; }
+      .overlay-card .controls { margin-top: 0; }
+      .new-best {
+        display: none;
+        color: #2ee66b; font-weight: 800; font-size: 17px; margin: -6px 0 14px;
+      }
+      .new-best.on { display: block; }
+
+      .confetti {
+        position: fixed; top: -14px; z-index: 20;
+        width: 10px; height: 16px; border-radius: 3px;
+        pointer-events: none;
+        animation: fall linear forwards;
+      }
+      @keyframes fall {
+        to { transform: translateY(110dvh) rotate(720deg); opacity: .9; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .disc-inner { transition: none; }
+        .disc.shake, .overlay-card { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Number <span class="accent">Yaad</span> Karo!</h1>
+      <p class="tagline">Numbers ki jagah yaad karo, phir bina dekhe kholo</p>
+
+      <!-- Start screen -->
+      <section id="startScreen" style="width:100%">
+        <div class="card">
+          <ol class="steps">
+            <li><span class="n">1</span><span>Pehle saare numbers <b>dhyaan se dekho</b> aur yaad karo ki kaun sa number kahan hai.</span></li>
+            <li><span class="n">2</span><span>Phir saare discs <b>ulte ho jayenge</b> — ab numbers dikhai nahi denge.</span></li>
+            <li><span class="n">3</span><span>Yaad se discs ko <b>1, 2, 3…</b> ke order mein kholo. <b>3 galti</b> matlab game khatam!</span></li>
+            <li><span class="n">4</span><span>Har game mein numbers <b>random jagah</b> par honge — har baar naya challenge.</span></li>
+          </ol>
+        </div>
+
+        <p class="level-label">Level chuno:</p>
+        <div class="levels" id="levelPicker">
+          <button type="button" class="level-btn" data-level="aasan">Aasan<small>6 numbers</small></button>
+          <button type="button" class="level-btn selected" data-level="normal">Normal<small>10 numbers</small></button>
+          <button type="button" class="level-btn" data-level="mushkil">Mushkil<small>15 numbers</small></button>
+        </div>
+
+        <div class="controls" style="margin-top:0">
+          <button type="button" class="btn big" id="startBtn">Start Karo</button>
+        </div>
+        <p class="best-line" id="bestLine"></p>
+      </section>
+
+      <!-- Game screen -->
+      <section id="gameScreen" style="width:100%; display:none">
+        <div class="hud">
+          <span class="pill">Galti: <b id="mistakeText">0/3</b><span class="mistake-dots" id="mistakeDots"><i></i><i></i><i></i></span></span>
+          <span class="pill">Samay: <b id="timerText">0.0s</b></span>
+        </div>
+        <div class="prompt" id="prompt"></div>
+        <div class="countbar" id="countbar"><div id="countFill"></div></div>
+        <div class="board" id="board"></div>
+        <div class="controls">
+          <button type="button" class="btn" id="flipBtn" style="display:none">Ho Gaya, Ulta Karo</button>
+          <button type="button" class="btn secondary" id="hintBtn" style="display:none">💡 Hint</button>
+          <button type="button" class="btn secondary" id="restartBtn" style="display:none">Naya Game</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Win / lose overlay -->
+    <div class="overlay" id="overlay">
+      <div class="overlay-card">
+        <h2 id="overlayTitle">Jeet Gaye! 🎉</h2>
+        <p id="overlayText"></p>
+        <p class="new-best" id="newBest">Naya best time!</p>
+        <div class="stats">
+          <div class="stat"><div class="v" id="statTime">–</div><div class="k">Samay</div></div>
+          <div class="stat"><div class="v" id="statMistakes">–</div><div class="k">Galti</div></div>
+          <div class="stat"><div class="v" id="statHints">–</div><div class="k">Hint</div></div>
+        </div>
+        <div class="controls">
+          <button type="button" class="btn" id="againBtn">Phir Try Karo</button>
+          <button type="button" class="btn secondary" id="changeLevelBtn">Level Badlo</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      var LEVELS = {
+        aasan:   { count: 6,  rows: [3, 3],       memorize: 8,  cols: 3, numsize: "min(13vw, 64px)", label: "Aasan" },
+        normal:  { count: 10, rows: [3, 4, 3],    memorize: 12, cols: 4, numsize: "min(11vw, 56px)", label: "Normal" },
+        mushkil: { count: 15, rows: [4, 4, 4, 3], memorize: 18, cols: 4, numsize: "min(9.5vw, 50px)", label: "Mushkil" }
+      };
+      var MAX_MISTAKES = 3;
+
+      var levelKey = "normal";
+      var phase = "start"; // start | memorize | recall | over
+      var discs = [];      // [{value, el}]
+      var nextExpected = 1;
+      var mistakes = 0;
+      var hintsUsed = 0;
+      var locked = false;
+      var memorizeTimer = null;
+      var recallTimer = null;
+      var recallStart = 0;
+      var finalTime = 0;
+      var bestTimes = {};  // session best per level (seconds)
+
+      var $ = function (id) { return document.getElementById(id); };
+      var startScreen = $("startScreen"), gameScreen = $("gameScreen");
+      var board = $("board"), promptEl = $("prompt");
+      var flipBtn = $("flipBtn"), hintBtn = $("hintBtn"), restartBtn = $("restartBtn");
+      var countbar = $("countbar"), countFill = $("countFill");
+
+      /* ---------- tiny sounds ---------- */
+      var audioCtx = null;
+      function beep(freq, dur, type, delay) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          var t = audioCtx.currentTime + (delay || 0);
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t); osc.stop(t + dur);
+        } catch (e) { /* sound is optional */ }
+      }
+      function sndCorrect() { beep(660, .16, "sine"); beep(990, .22, "sine", .09); }
+      function sndWrong()   { beep(170, .3, "sawtooth"); }
+      function sndFlip()    { beep(440, .14, "triangle"); }
+      function sndWin()     { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, .3, "triangle", i * .13); }); }
+      function sndLose()    { [392, 330, 262].forEach(function (f, i) { beep(f, .32, "triangle", i * .17); }); }
+
+      /* ---------- helpers ---------- */
+      function shuffledNumbers(count) {
+        var arr = [];
+        for (var i = 1; i <= count; i++) arr.push(i);
+        for (var j = arr.length - 1; j > 0; j--) {
+          var k = Math.floor(Math.random() * (j + 1));
+          var tmp = arr[j]; arr[j] = arr[k]; arr[k] = tmp;
+        }
+        return arr;
+      }
+      function fmtTime(sec) {
+        if (sec < 60) return sec.toFixed(1) + "s";
+        var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ":" + (s < 10 ? "0" : "") + s;
+      }
+      function updateHud() {
+        $("mistakeText").textContent = mistakes + "/" + MAX_MISTAKES;
+        var dots = $("mistakeDots").children;
+        for (var i = 0; i < dots.length; i++) {
+          dots[i].className = i < mistakes ? "used" : "";
+        }
+      }
+      function updateBestLine() {
+        var best = bestTimes[levelKey];
+        $("bestLine").innerHTML = best
+          ? LEVELS[levelKey].label + " level ka best time: <b>" + fmtTime(best) + "</b>"
+          : "";
+      }
+      function setPromptRecall() {
+        promptEl.innerHTML = "Ab number <span class='big-num'>" + nextExpected + "</span> kholo";
+      }
+
+      /* ---------- game flow ---------- */
+      function startGame() {
+        var cfg = LEVELS[levelKey];
+        clearInterval(memorizeTimer);
+        clearInterval(recallTimer);
+        $("overlay").classList.remove("on");
+        startScreen.style.display = "none";
+        gameScreen.style.display = "block";
+
+        phase = "memorize";
+        nextExpected = 1;
+        mistakes = 0;
+        hintsUsed = 0;
+        locked = false;
+        finalTime = 0;
+        updateHud();
+        $("timerText").textContent = "0.0s";
+
+        // Fresh random positions every game
+        var values = shuffledNumbers(cfg.count);
+        board.innerHTML = "";
+        board.style.setProperty("--cols", cfg.cols);
+        board.style.setProperty("--numsize", cfg.numsize);
+        discs = [];
+        var idx = 0;
+        cfg.rows.forEach(function (rowCount) {
+          var row = document.createElement("div");
+          row.className = "row";
+          for (var c = 0; c < rowCount; c++) {
+            (function (value) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "disc";
+              btn.setAttribute("aria-label", "Disc " + value);
+              btn.innerHTML =
+                "<span class='disc-inner'>" +
+                  "<span class='face front'>" + value + "</span>" +
+                  "<span class='face back'></span>" +
+                "</span>";
+              btn.addEventListener("click", function () { onDiscTap(value, btn); });
+              row.appendChild(btn);
+              discs.push({ value: value, el: btn, opened: false });
+            })(values[idx++]);
+          }
+          board.appendChild(row);
+        });
+
+        promptEl.textContent = "Yaad Karo! 👀";
+        flipBtn.style.display = "";
+        hintBtn.style.display = "none";
+        restartBtn.style.display = "none";
+        countbar.classList.add("on");
+
+        var total = cfg.memorize * 1000;
+        var started = Date.now();
+        countFill.style.width = "100%";
+        memorizeTimer = setInterval(function () {
+          var left = total - (Date.now() - started);
+          if (left <= 0) {
+            clearInterval(memorizeTimer);
+            countFill.style.width = "0%";
+            flipAllDown();
+            return;
+          }
+          countFill.style.width = (left / total * 100) + "%";
+          promptEl.textContent = "Yaad Karo! " + Math.ceil(left / 1000) + "s";
+        }, 100);
+        promptEl.textContent = "Yaad Karo! " + cfg.memorize + "s";
+      }
+
+      function flipAllDown() {
+        if (phase !== "memorize") return;
+        clearInterval(memorizeTimer);
+        phase = "recall";
+        sndFlip();
+        discs.forEach(function (d, i) {
+          setTimeout(function () { d.el.classList.add("face-down"); }, i * 45);
+        });
+        countbar.classList.remove("on");
+        flipBtn.style.display = "none";
+        hintBtn.style.display = "";
+        restartBtn.style.display = "";
+        setPromptRecall();
+        recallStart = Date.now();
+        recallTimer = setInterval(function () {
+          $("timerText").textContent = fmtTime((Date.now() - recallStart) / 1000);
+        }, 100);
+      }
+
+      function onDiscTap(value, el) {
+        if (phase !== "recall" || locked) return;
+        var disc = null;
+        discs.forEach(function (d) { if (d.el === el) disc = d; });
+        if (!disc || disc.opened) return;
+
+        if (value === nextExpected) {
+          disc.opened = true;
+          el.classList.remove("face-down", "hint-glow");
+          el.classList.add("correct");
+          el.disabled = true;
+          sndCorrect();
+          nextExpected++;
+          if (nextExpected > LEVELS[levelKey].count) {
+            winGame();
+          } else {
+            setPromptRecall();
+          }
+        } else {
+          mistakes++;
+          updateHud();
+          sndWrong();
+          locked = true;
+          el.classList.remove("face-down");
+          el.classList.add("wrong", "shake");
+          setTimeout(function () { el.classList.remove("shake"); }, 480);
+          setTimeout(function () {
+            el.classList.remove("wrong");
+            if (mistakes >= MAX_MISTAKES) {
+              loseGame();
+            } else {
+              el.classList.add("face-down");
+              locked = false;
+              promptEl.innerHTML = "Galat! Ab number <span class='big-num'>" + nextExpected + "</span> kholo";
+            }
+          }, 850);
+        }
+      }
+
+      function endTimers() {
+        clearInterval(memorizeTimer);
+        clearInterval(recallTimer);
+        finalTime = (Date.now() - recallStart) / 1000;
+        $("timerText").textContent = fmtTime(finalTime);
+      }
+
+      function showOverlay(won) {
+        $("overlayTitle").textContent = won ? "Jeet Gaye! 🎉" : "Haar Gaye!";
+        $("overlayText").textContent = won
+          ? "Saare numbers sahi order mein khol diye. Kya yaadash hai!"
+          : "3 galti ho gayi. Koi baat nahi, ek baar aur try karo!";
+        $("statTime").textContent = fmtTime(finalTime);
+        $("statMistakes").textContent = mistakes + "/" + MAX_MISTAKES;
+        $("statHints").textContent = hintsUsed;
+        $("againBtn").textContent = won ? "Naya Game" : "Phir Try Karo";
+        setTimeout(function () { $("overlay").classList.add("on"); }, won ? 650 : 900);
+      }
+
+      function winGame() {
+        phase = "over";
+        endTimers();
+        promptEl.textContent = "Jeet Gaye! 🎉";
+        sndWin();
+        var isBest = !bestTimes[levelKey] || finalTime < bestTimes[levelKey];
+        if (isBest) bestTimes[levelKey] = finalTime;
+        $("newBest").classList.toggle("on", isBest);
+        confetti();
+        showOverlay(true);
+      }
+
+      function loseGame() {
+        phase = "over";
+        locked = false;
+        endTimers();
+        promptEl.textContent = "Haar Gaye!";
+        sndLose();
+        $("newBest").classList.remove("on");
+        // Reveal everything so the player can see where numbers were
+        discs.forEach(function (d, i) {
+          setTimeout(function () { d.el.classList.remove("face-down"); }, i * 45);
+        });
+        showOverlay(false);
+      }
+
+      function confetti() {
+        var colors = ["#ffb340", "#ff5e8a", "#2ee66b", "#7b2ff7", "#4dc9ff", "#ffe66d"];
+        for (var i = 0; i < 70; i++) {
+          var p = document.createElement("div");
+          p.className = "confetti";
+          p.style.left = Math.random() * 100 + "vw";
+          p.style.background = colors[i % colors.length];
+          p.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
+          p.style.animationDelay = (Math.random() * .5) + "s";
+          p.style.transform = "rotate(" + Math.random() * 360 + "deg)";
+          document.body.appendChild(p);
+          (function (el) { setTimeout(function () { el.remove(); }, 4200); })(p);
+        }
+      }
+
+      /* ---------- controls ---------- */
+      $("levelPicker").addEventListener("click", function (e) {
+        var btn = e.target.closest(".level-btn");
+        if (!btn) return;
+        levelKey = btn.getAttribute("data-level");
+        var all = document.querySelectorAll(".level-btn");
+        all.forEach(function (b) { b.classList.toggle("selected", b === btn); });
+        updateBestLine();
+      });
+      $("startBtn").addEventListener("click", startGame);
+      flipBtn.addEventListener("click", flipAllDown);
+      restartBtn.addEventListener("click", startGame);
+      $("againBtn").addEventListener("click", startGame);
+      $("changeLevelBtn").addEventListener("click", function () {
+        clearInterval(memorizeTimer);
+        clearInterval(recallTimer);
+        phase = "start";
+        $("overlay").classList.remove("on");
+        gameScreen.style.display = "none";
+        startScreen.style.display = "block";
+        updateBestLine();
+      });
+      hintBtn.addEventListener("click", function () {
+        if (phase !== "recall" || locked) return;
+        hintsUsed++;
+        beep(880, .18, "triangle");
+        discs.forEach(function (d) {
+          if (d.value === nextExpected && !d.opened) {
+            d.el.classList.add("hint-glow");
+            setTimeout(function () { d.el.classList.remove("hint-glow"); }, 1400);
+          }
+        });
+      });
+
+      updateBestLine();
+    </script>
+  </body>
+</html>
